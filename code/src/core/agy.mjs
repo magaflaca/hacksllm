@@ -273,8 +273,17 @@ async function attemptTurn({ config, cwd, message, images, context, effort, mode
   let done = null;
   const decoder = new TextDecoder();
   let buffer = '';
+  // El servicio manda un ping cada 10 s. Si pasa un minuto sin nada, la conexion murio en silencio (wifi que se cae,
+  // red que cambia): se corta aqui y el turno se retoma, en vez de esperar para siempre.
+  let watchdog;
+  const watch = () => {
+    clearTimeout(watchdog);
+    watchdog = setTimeout(() => response.body.destroy(new Error('sin datos')), 60_000);
+  };
+  watch();
   try {
     for await (const chunk of response.body) {
+      watch();
       buffer += decoder.decode(chunk, { stream: true });
       let newline;
       while ((newline = buffer.indexOf('\n')) >= 0) {
@@ -300,6 +309,7 @@ async function attemptTurn({ config, cwd, message, images, context, effort, mode
   } catch (error) {
     if (signal?.aborted) throw error;
   } finally {
+    clearTimeout(watchdog);
     signal?.removeEventListener('abort', onAbort);
     clearInterval(heartbeat);
     clearTimeout(timer);
