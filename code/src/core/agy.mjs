@@ -273,12 +273,12 @@ async function attemptTurn({ config, cwd, message, images, context, effort, mode
   let done = null;
   const decoder = new TextDecoder();
   let buffer = '';
-  // El servicio manda un ping cada 10 s. Si pasan 10 minutos sin nada, la conexion murio en silencio (wifi que se cae,
+  // El servicio manda un ping cada 10 s. Si pasan 5 minutos sin nada, la conexion murio en silencio (wifi que se cae,
   // red que cambia): se corta aqui y el turno se retoma, en vez de esperar para siempre.
   let watchdog;
   const watch = () => {
     clearTimeout(watchdog);
-    watchdog = setTimeout(() => response.body.destroy(new Error('sin datos')), 600_000);
+    watchdog = setTimeout(() => response.body.destroy(new Error('sin datos')), 300_000);
   };
   watch();
   try {
