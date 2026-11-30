@@ -17,11 +17,19 @@ const SYSTEMS = {
     where: 'en PowerShell',
     file: { href: '/code/instalar-bichi.cmd', name: 'instalar-bichi.cmd', label: 'descargar instalador' },
   },
-  unix: {
-    label: 'macos y linux',
+  linux: {
+    label: 'linux',
     language: 'bash',
     command: `curl -fsSL ${SITE}/code/install.sh | sh`,
     where: 'en tu terminal',
+    note: 'funciona en cualquier distro (x64, arm64 o armv7) y no necesita root. si no tienes Node 20 o mas nuevo, baja uno solo para bichi. para pegar imagenes con alt+v instala `wl-clipboard` (Wayland) o `xclip` (X11).',
+    file: { href: '/code/install.sh', name: 'install.sh', label: 'descargar install.sh' },
+  },
+  macos: {
+    label: 'macos',
+    language: 'bash',
+    command: `curl -fsSL ${SITE}/code/install.sh | sh`,
+    where: 'en Terminal',
     file: { href: '/code/install.sh', name: 'install.sh', label: 'descargar install.sh' },
   },
 };
@@ -96,7 +104,7 @@ function terminal() {
     h(
       'div.term-body',
       {},
-      h('div.term-banner', {}, beetle, h('div', {}, logo, h('div.t-soft', {}, 'v1.12.8 · tu bicho programador'))),
+      h('div.term-banner', {}, beetle, h('div', {}, logo, h('div.t-soft', {}, 'v1.12.9 · tu bicho programador'))),
       ...lines,
       h('div.term-input', { style: `--i:${SCRIPT.length}` }, h('span.t-brand', {}, '›'), h('span.term-caret')),
       h('div.term-status', { style: `--i:${SCRIPT.length}` }, h('span.t-plum', {}, '▸▸ acepta ediciones'), h('span.t-sky', {}, 'auto · bichi-turbo')),
@@ -112,18 +120,22 @@ function installer() {
     const system = SYSTEMS[name];
     tabs.forEach((tab, index) => tab.setAttribute('aria-selected', names[index] === name));
     panel.replaceChildren(
-      h('p.install-where', {}, `copia esto ${system.where}:`),
-      codeBlock(system.command, system.language),
-      h(
-        'div.install-actions',
-        {},
-        h('a.primary.px', { href: system.file.href, download: system.file.name, onclick: () => sound.play('select') }, icon('download'), system.file.label),
-        h('span.install-or', {}, ...inline(name === 'windows' ? 'doble clic y listo, o el comando de arriba' : 'o el comando de arriba')),
-      ),
+      ...[
+        h('p.install-where', {}, `copia esto ${system.where}:`),
+        codeBlock(system.command, system.language),
+        system.note ? h('p.install-note', {}, ...inline(system.note)) : null,
+        h(
+          'div.install-actions',
+          {},
+          h('a.primary.px', { href: system.file.href, download: system.file.name, onclick: () => sound.play('select') }, icon('download'), system.file.label),
+          h('span.install-or', {}, ...inline(name === 'windows' ? 'doble clic y listo, o el comando de arriba' : 'o el comando de arriba')),
+        ),
+      ].filter(Boolean),
     );
     if (sound_) sound.play('tap');
   }
-  show(/windows/i.test(navigator.userAgent) ? 'windows' : 'unix');
+  const agent = navigator.userAgent;
+  show(/windows/i.test(agent) ? 'windows' : /mac os|macintosh/i.test(agent) ? 'macos' : /linux|x11|cros/i.test(agent) && !/android/i.test(agent) ? 'linux' : 'windows');
   return h('div.install', {}, h('div.sample-tabs', { role: 'tablist' }, tabs), panel);
 }
 

@@ -80,7 +80,14 @@ export function startJob(shellSpec, command, cwd, env) {
   return job;
 }
 
+// El id de un proceso: "bg2", y tambien "2" o "shell 2" (asi se ensena en pantalla y el modelo a veces lo copia).
+export const jobId = (id) => {
+  const number = /^(?:bg|shell\s*)?(\d+)$/i.exec(String(id ?? '').trim())?.[1];
+  return number ? `bg${number}` : String(id ?? '');
+};
+
 export function stop(id) {
+  id = jobId(id);
   const jobs = load();
   const job = jobs.find((item) => item.id === id);
   if (!job) return false;

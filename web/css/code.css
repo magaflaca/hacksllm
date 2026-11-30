@@ -63,6 +63,13 @@
   color: var(--ink-soft);
 }
 
+.install-note {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
 .install-actions {
   display: flex;
   flex-wrap: wrap;
@@ -85,6 +92,7 @@
 }
 
 .code-start code,
+.install-note code,
 .key-row code,
 .code-ref code {
   font-family: var(--mono);

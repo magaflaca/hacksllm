@@ -157,7 +157,7 @@ export const shellOutput = {
   label: (input) => ({ title: 'Salida', arg: input.id }),
   async run(input) {
     const all = jobs.list();
-    const job = all.find((item) => item.id === input.id);
+    const job = all.find((item) => item.id === jobs.jobId(input.id));
     if (!job) throw new Error(`no hay proceso ${input.id}. activos: ${all.map((item) => item.id).join(', ') || 'ninguno'}`);
     const output = job.output;
     const fresh = output.slice(Math.min(readSoFar.get(job.id) ?? 0, output.length));

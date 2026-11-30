@@ -171,6 +171,11 @@ curl -fsSL https://llm.hacks.win/code/install.sh | sh     # macOS y Linux
 El instalador deja `bichi` en `~/.bichi/bin` (en el PATH) y, si no hay Node 20+, baja uno portable a
 `~/.bichi/node`. La primera vez pide la api key de hacksllm; la config vive en `~/.bichi/config.json`.
 
+En Linux (cualquier distro, x64, arm64 o armv7, sin root) el instalador anade `~/.bichi/bin` al PATH en `.bashrc` y
+`.zshrc` (o `.profile`), la shell es bash y los procesos se cortan por grupo. Para pegar imagenes con alt+v hace falta
+`wl-clipboard` (Wayland) o `xclip` (X11); abrir links usa `xdg-open`. Probado en WSL (Kali) con y sin Node instalado:
+instalacion, `bichi update`, herramientas, procesos en segundo plano, modo agy y modo codex.
+
 - **Modelos**: nombres bichi (`bichi-turbo`, `bichi-max`, `bichihacks`...) con `/names` para ver los reales. En `auto`
   sigue la cadena de `code/src/providers.mjs` (ordenada midiendo rapidez y acierto) y salta al siguiente cuando uno
   se agota, falla o responde vacio; cada modelo descansa un rato segun el error.
