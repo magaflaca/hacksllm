@@ -170,7 +170,7 @@ async function run(req, res, session) {
       }
       if (controller.signal.aborted) break;
       console.warn(`[work] ${engine.key} fallo: ${result.reason.slice(0, 300)}`);
-      rest(engine, result.quota);
+      rest(engine, result.quota, result.reason);
       delete session.resume[engine.key];
     }
     if (done) await publishPage(session, Boolean(publish), emit);

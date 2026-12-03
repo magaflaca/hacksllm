@@ -3,6 +3,7 @@
 // | { type: 'fail', message }. Ningun evento nombra el modelo.
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
+import { catalog, modelFor, runList, UNKNOWN_MODEL } from './agy-models.mjs';
 
 const RUNNER = ['sudo', '-n', '/usr/local/bin/bichi-run'];
 export const QUOTA = /quota|exhaust|rate.?limit|429|resource_exhausted|capacity|too many/i;
@@ -37,11 +38,11 @@ const labelOf = (input = {}) => input.CommandLine ?? input.command ?? input.Path
 export function* parseAgy(event) {
   if (event.event === 'init') return yield { type: 'resume', id: event.conversation_id };
   if (event.event === 'result') {
-    const { status, response } = event.result;
+    const { status, response, error } = event.result;
     // agy a veces cierra con ERROR aunque termino y contesto (un paso suyo fallo por el camino): si hay respuesta y
     // no es de cuota, vale como final. Repetirlo con otro modelo haria el trabajo dos veces.
     const usable = status === 'SUCCESS' || (String(response ?? '').trim() && !QUOTA.test(response));
-    return yield usable ? { type: 'final', text: response ?? '' } : { type: 'fail', message: `${status} ${response ?? ''}` };
+    return yield usable ? { type: 'final', text: response ?? '' } : { type: 'fail', message: `${status} ${response || error || ''}` };
   }
   if (event.event === 'error' || event.error) return yield { type: 'fail', message: JSON.stringify(event.error ?? event) };
   const step = event.step_update;
@@ -76,15 +77,28 @@ function* parseOpencode(event) {
   if (event.type === 'error') yield { type: 'fail', message: JSON.stringify(event.error ?? event) };
 }
 
+// Los modelos de agy salen de la cuenta de bichi work (agy-models.mjs). "flash" y "oss" son ya solo el papel de cada
+// uno (principal y respaldo), con esos nombres para no romper las sesiones guardadas; si la cuenta no tiene respaldo,
+// ese motor no se usa.
+const agyModels = catalog(() => runList(RUNNER[0], [...RUNNER.slice(1), 'models']));
+const agyModel = (role) => (effort) => {
+  const family = agyModels.now()[role];
+  return family ? modelFor(family, effort) : null;
+};
+
 export const ENGINES = [
-  { key: 'flash', runner: 'agy', model: (effort) => `gemini-3.8-flash-${effort}`, parse: parseAgy },
-  { key: 'oss', runner: 'agy', model: () => 'gpt-oss-120b-medium', parse: parseAgy },
+  { key: 'flash', runner: 'agy', model: agyModel('main'), parse: parseAgy },
+  { key: 'oss', runner: 'agy', model: agyModel('backup'), parse: parseAgy },
   { key: 'omni', runner: 'opencode', model: () => 'hacksllm/nemotron-3-ultra', parse: parseOpencode, collectsFinal: true },
 ];
 
 const cooldown = new Map();
-export const available = () => ENGINES.filter((engine) => (cooldown.get(engine.key) ?? 0) < Date.now());
-export const rest = (engine, quota) => cooldown.set(engine.key, Date.now() + (quota ? 30 : 3) * 60_000);
+export const available = () => ENGINES.filter((engine) => (cooldown.get(engine.key) ?? 0) < Date.now() && engine.model('medium'));
+export const rest = (engine, quota, reason = '') => {
+  // Un modelo que la cuenta ya no tiene: se relee la lista y no se castiga al motor.
+  if (engine.runner === 'agy' && UNKNOWN_MODEL.test(reason)) return agyModels.stale();
+  cooldown.set(engine.key, Date.now() + (quota ? 30 : 3) * 60_000);
+};
 
 export const runner = (...args) => spawn(RUNNER[0], [...RUNNER.slice(1), ...args], { stdio: ['pipe', 'pipe', 'pipe'] });
 

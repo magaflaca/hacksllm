@@ -14,6 +14,7 @@ import { randomBytes } from 'node:crypto';
 import { chmod, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { authorizer } from './auth.mjs';
+import { catalog, modelFor, runList, UNKNOWN_MODEL } from './agy-models.mjs';
 import { parseAgy, QUOTA, waitFrom } from './engines.mjs';
 
 const PORT = Number(process.env.AGY_PORT ?? 20140);
@@ -46,11 +47,10 @@ const LIMITS = {
   image: 8 << 20, // bytes de cada una
 };
 const IMAGE_TYPES = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp']);
-const MODELS = [
-  { key: 'flash', model: (effort) => `gemini-3.8-flash-${effort}` },
-  { key: 'oss', model: () => 'gpt-oss-120b-medium' },
-];
-const EFFORTS = new Set(['low', 'medium', 'high']);
+// Los modelos salen de la cuenta (agy-models.mjs): el principal y, si la cuenta tiene otra familia, uno de respaldo.
+const models = catalog(() => runList(RUNNER[0], [...RUNNER.slice(1), 'models']));
+const asEntry = (family) => family && { key: family.base, model: (effort) => modelFor(family, effort) };
+const EFFORTS = new Set(['low', 'medium', 'high', 'xhigh', 'max']);
 const E = { NOENT: 2, IO: 5, ACCES: 13, EXIST: 17, NOTDIR: 20, ISDIR: 21, FBIG: 27, NOSPC: 28, NOTEMPTY: 39 };
 
 const authorize = authorizer(GATEWAY);
@@ -501,7 +501,8 @@ async function runTurn(turn) {
   const done = (entry, result) => ({ ok: true, text: result.final, model: entry.key, resume: { ...resumes, [entry.key]: result.conversation ?? result.resume } });
   // Sin cuota: descansa lo que diga el mensaje (o media hora si no lo dice).
   const exhausted = (entry, result) => cooldown.set(entry.key, Date.now() + (waitFrom(result.reason) ?? 30 * 60_000));
-  const [main, backup] = MODELS;
+  const choice = await models.fresh();
+  const [main, backup] = [asEntry(choice.main), asEntry(choice.backup)];
 
   // El modelo principal, con un reintento: un fallo suelto (red, un paso de agy) no cambia de modelo.
   if (!resting(main.key)) {
@@ -511,6 +512,11 @@ async function runTurn(turn) {
       if (result.ok) return done(main, result);
       if (aborted()) break;
       console.warn(`[agy] ${main.key} fallo: ${result.reason.slice(0, 300)}`);
+      // Un modelo que la cuenta ya no tiene: se relee la lista para el siguiente turno.
+      if (UNKNOWN_MODEL.test(result.reason)) {
+        models.stale();
+        return { ok: false, text: 'agy cambio sus modelos; ya lo tengo en cuenta, prueba otra vez', resume: resumes };
+      }
       if (result.quota) {
         exhausted(main, result);
         break;
@@ -521,7 +527,7 @@ async function runTurn(turn) {
   }
 
   // Caso extremo: el principal sin cuota. Sigue el de respaldo avisando hasta cuando.
-  if (!aborted() && resting(main.key) && !resting(backup.key)) {
+  if (!aborted() && backup && resting(main.key) && !resting(backup.key)) {
     turn.send({ t: 'status', text: 'el modelo principal se quedo sin cuota; sigo con el de respaldo', until: cooldown.get(main.key) });
     const result = await attempt(backup);
     if (result.ok) return done(backup, result);
@@ -533,7 +539,7 @@ async function runTurn(turn) {
   }
   if (aborted()) return { ok: false, text: 'interrumpido', resume: resumes };
   // Todos sin cuota: se dice cuando vuelve el primero.
-  const until = Math.min(...MODELS.map((entry) => cooldown.get(entry.key) ?? Infinity));
+  const until = Math.min(...[main, backup].filter(Boolean).map((item) => cooldown.get(item.key) ?? Infinity));
   return { ok: false, quota: true, until: Number.isFinite(until) ? until : null, text: 'agy se quedo sin cuota: la cuenta compartida llego a su limite', resume: resumes };
 }
 

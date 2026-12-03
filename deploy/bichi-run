@@ -3,11 +3,15 @@
 # sandbox de systemd que solo ve su propia sesion: sin /root, /opt, /home ni las sesiones de otros.
 #   bichi-run new|clean|stop <sesion>
 #   bichi-run agy|opencode <sesion> <modelo> <reanudar|-> < prompt
+#   bichi-run models                (los modelos de agy que tiene ahora la cuenta, "id<tab>nombre")
 set -uo pipefail
 
 HOME_DIR=/srv/hacksllm-work
 WS=$HOME_DIR/ws
 cmd=${1:-} id=${2:-}
+if [ "$cmd" = models ]; then
+  cd /tmp && exec timeout 60 runuser -u hacksllm-work -- env HOME="$HOME_DIR" PATH=/usr/bin:/bin "$HOME_DIR/.local/bin/agy" models
+fi
 [[ $id =~ ^[a-z0-9]{16,40}$ ]] || { echo "sesion invalida" >&2; exit 2; }
 dir=$WS/$id
 unit=bichi-$id

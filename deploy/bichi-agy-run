@@ -4,10 +4,14 @@
 # enchufe hacia bichi code (/srv/hacksllm-agy/io). Nada de bichi work, /opt, /root ni los turnos de otros.
 #   bichi-agy-run run <turno> <modelo> <reanudar|-> <auto|plan> <carpeta> < prompt
 #   bichi-agy-run stop <turno>
+#   bichi-agy-run models            (los modelos que tiene ahora la cuenta, "id<tab>nombre")
 set -uo pipefail
 
 ROOT=/srv/hacksllm-agy
 cmd=${1:-} id=${2:-}
+if [ "$cmd" = models ]; then
+  cd /tmp && exec timeout 60 runuser -u hacksllm-agy -- env HOME="$ROOT/home" PATH=/usr/bin:/bin "$ROOT/.local/bin/agy" models
+fi
 [[ $id =~ ^[a-f0-9]{24}$ ]] || { echo "turno invalido" >&2; exit 2; }
 unit=bichi-agy-$id
 
